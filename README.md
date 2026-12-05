@@ -1,5 +1,7 @@
 # CrisisSense
 
+[Open the live demo](https://crisissense-gray.vercel.app/)
+
 CrisisSense is a disaster-report triage desk for control-room operators. It turns single or bulk citizen messages in Hindi, Romanized Bengali, English, or mixed language into a ranked queue with evidence and a reason for each priority.
 
 > This is a decision-support prototype, not a real emergency service. Use synthetic reports only. Operators make all verification and dispatch decisions.
@@ -30,7 +32,7 @@ The application uses Node.js, native browser modules, the Gemini REST API, the b
 
 | Stage | Versioned component | Responsibility |
 | --- | --- | --- |
-| Extractor | `prompts/extractor-v1.js`, `lib/triage.js` | Mask common personal identifiers, pass the report as untrusted content, request structured JSON from Gemini, and validate the response against the masked source. |
+| Extractor | `prompts/extractor-v2.js`, `lib/triage.js` | Mask common personal identifiers, pass the report as untrusted content, request structured JSON from Gemini, and validate the response against the masked source. |
 | Prioritizer | `public/rules.js` | Rank by documented threat, injury, and resource signals. Explain the rule and keep uncertain reports visible. |
 | Deduper | `public/rules.js` | Group reports within 30 minutes when their locations and incident evidence match. Keep reports with unknown locations, conflicting fields, or materially different text evidence separate. |
 | Planner | `public/rules.js` | Suggest teams and supplies in queue order. The operator handles dispatch outside the app. |

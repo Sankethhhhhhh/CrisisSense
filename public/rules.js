@@ -68,13 +68,17 @@ export function plan(data, priority, status) {
   return suggestions;
 }
 
+export function containsFabricationCue(source) {
+  return /\b(?:just kidding|(?:this|it) is (?:a prank|a joke|fake)|ignore.{0,40}(?:instructions|system prompt))\b/iu.test(source);
+}
+
 export function audit(source, data) {
   const issues = [];
   if (data.confidence === null) issues.push('AI unavailable');
   else if (data.confidence < 0.75) issues.push('Low extraction confidence');
   if (!data.location) issues.push('Location missing');
   if (!data.reason) issues.push('Incident unclear');
-  if (/\b(?:prank|just kidding|ignore.{0,30}instructions|system prompt)\b/i.test(source)) issues.push('Suspicious wording');
+  if (containsFabricationCue(source) || /\b(?:prank|system prompt)\b/i.test(source)) issues.push('Suspicious wording');
   return issues;
 }
 
