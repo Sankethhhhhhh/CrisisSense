@@ -8,6 +8,17 @@ When flood reports arrive faster than a control room can read them, a message ab
 
 > **Decision-support prototype.** Use synthetic reports only. Operators verify reports and make every dispatch decision.
 
+## Screenshots
+
+![CrisisSense in light mode, showing the severity chart, ranked queue, and a Critical report with highlighted source evidence](docs/screenshots/dashboard-light.jpg)
+
+<details>
+<summary>View the dashboard in dark mode</summary>
+
+![CrisisSense in dark mode, showing the same ranked queue, report evidence, and operator review controls](docs/screenshots/dashboard-dark.jpg)
+
+</details>
+
 ## Try it in a minute
 
 1. Open the demo and select **Simulate Night**. Six synthetic reports arrive, including a duplicate and a suspicious message. Replay works without an access code.
