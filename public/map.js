@@ -23,6 +23,7 @@ export function renderMap(canvas, list, reports) {
   canvas.hidden = !pins.length;
   list.replaceChildren();
   if (!pins.length) return;
+  const palette = getComputedStyle(canvas);
   const [south, north] = bounds(pins.map(report => report.coordinates.lat), 90);
   const [west, east] = bounds(pins.map(report => report.coordinates.lon), 180);
   const padding = 45;
@@ -30,8 +31,8 @@ export function renderMap(canvas, list, reports) {
   const plotHeight = height - 2 * padding;
   context.clearRect(0, 0, width, height);
   context.font = '13px system-ui';
-  context.strokeStyle = '#b4c6d6';
-  context.fillStyle = '#15263b';
+  context.strokeStyle = palette.getPropertyValue('--map-grid').trim();
+  context.fillStyle = palette.getPropertyValue('--ink').trim();
   for (let index = 0; index <= 4; index++) {
     const fraction = index / 4;
     const x = padding + fraction * plotWidth;
@@ -49,11 +50,11 @@ export function renderMap(canvas, list, reports) {
     const { lat, lon } = report.coordinates;
     const x = padding + (lon - west) / (east - west) * plotWidth;
     const y = padding + (north - lat) / (north - south) * plotHeight;
-    context.fillStyle = '#184c72';
+    context.fillStyle = palette.getPropertyValue('--button').trim();
     context.beginPath();
     context.arc(x, y, 11, 0, 2 * Math.PI);
     context.fill();
-    context.fillStyle = '#fff';
+    context.fillStyle = palette.getPropertyValue('--button-ink').trim();
     context.fillText(String(index + 1), x - 4, y + 4);
     const item = document.createElement('li');
     const link = document.createElement('a');

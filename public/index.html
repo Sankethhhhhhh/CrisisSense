@@ -8,9 +8,23 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header><div class="wrap top"><strong class="wordmark">CrisisSense</strong><label>Language / भाषा / ভাষা
-    <select id="locale"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select>
-  </label></div></header>
+  <header>
+    <div class="wrap top">
+      <strong class="wordmark">CrisisSense</strong>
+      <div class="top-controls">
+        <label><span data-i18n>Theme</span>
+          <select id="theme">
+            <option value="system" data-i18n>System</option>
+            <option value="light" data-i18n>Light</option>
+            <option value="dark" data-i18n>Dark</option>
+          </select>
+        </label>
+        <label>Language / भाषा / ভাষা
+          <select id="locale"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select>
+        </label>
+      </div>
+    </div>
+  </header>
   <main class="wrap">
     <div class="page-heading">
       <div class="briefing">

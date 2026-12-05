@@ -13,6 +13,25 @@ const editor = get('editor');
 const intake = get('intake-dialog');
 const locale = get('locale');
 const t = label => translated(label, locale.value);
+const theme = get('theme');
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+const themeKey = 'crisissense.theme';
+try { theme.value = localStorage.getItem(themeKey) ?? 'system'; }
+catch { /* The current theme remains available. */ }
+if (!theme.value) theme.value = 'system';
+
+function updateTheme() {
+  document.documentElement.dataset.theme = theme.value === 'system' ? (systemTheme.matches ? 'dark' : 'light') : theme.value;
+  renderMap(get('map'), get('pins'), [...reports.values()]);
+}
+
+theme.addEventListener('change', () => {
+  try { localStorage.setItem(themeKey, theme.value); }
+  catch { /* Keep the selection for this tab. */ }
+  updateTheme();
+});
+systemTheme.addEventListener('change', updateTheme);
+updateTheme();
 let editing;
 let trustResult;
 let selectedId;
@@ -38,6 +57,11 @@ try {
 } catch { /* Intake remains available when storage is blocked. */ }
 
 addEventListener('storage', event => {
+  if (event.key === themeKey) {
+    theme.value = event.newValue ?? 'system';
+    if (!theme.value) theme.value = 'system';
+    updateTheme();
+  }
   if (event.key?.startsWith(reportPrefix)) {
     syncReport(event.key, event.newValue);
     render();

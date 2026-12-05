@@ -22,6 +22,7 @@ Open **Cyclone Remal data** to see 10 district rows transcribed from the [UNICEF
 - Confirm, Edit, or Reject a report. Edits recalculate its priority and require confirmation. The review history records operator actions. The queue persists across refreshes and syncs between tabs on the same browser profile and origin.
 - Enter verified latitude and longitude in **Edit**, then **Confirm** to plot the report. The coordinate map provides links to OpenStreetMap for geographic context. Rejected reports and pending edits are excluded.
 - Use the language selector for English, Hindi, or Bengali controls. Citizen messages and their excerpts remain in the original language.
+- Choose Light, Dark, or System in the theme selector. The browser remembers the preference.
 
 ## Architecture
 
