@@ -2,22 +2,25 @@
 
 **A triage desk for the first minutes of a disaster.**
 
-When flood reports arrive faster than a control room can read them, a message about four people trapped can get buried between water requests, duplicates, and missing addresses. CrisisSense turns that inbox into a ranked queue. Operators can see why a report was prioritized, check the words it came from, and decide what to do next.
-
 [**Open the live demo**](https://crisissense-gray.vercel.app/) · [Try it locally](#run-locally) · [How it works](#how-it-works)
 
 > **Decision-support prototype.** Use synthetic reports only. Operators verify reports and make every dispatch decision.
 
-## Screenshots
+## The problem, shown in the app
+
+During floods and cyclones, reports can arrive faster than operators can read them. One message may mix Hindi, Romanized Bengali, and English. Others may leave out a location or repeat an incident someone already reported. An urgent rescue request can get buried between routine supply requests.
+
+### See who needs help first
+
+The severity chart shows how the queue breaks down, and the **Needs human verification** filter surfaces reports that need a closer look. In this simulated queue, North Ferry Ghat ranks **Critical** because the original message says “4 log trapped.” A drinking-water request sits lower in the queue.
 
 ![CrisisSense in light mode, showing the severity chart, ranked queue, and a Critical report with highlighted source evidence](docs/screenshots/dashboard-light.jpg)
 
-<details>
-<summary>View the dashboard in dark mode</summary>
+### Check the evidence before acting
+
+The evidence panel highlights the relevant words in the masked original and keeps missing details, such as injuries, **Unknown**. Operators can compare linked reports, then **Confirm**, **Edit**, or **Reject**. The suggested rescue team and boat are for the operator to consider.
 
 ![CrisisSense in dark mode, showing the same ranked queue, report evidence, and operator review controls](docs/screenshots/dashboard-dark.jpg)
-
-</details>
 
 ## Try it in a minute
 
