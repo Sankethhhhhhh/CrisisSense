@@ -1,5 +1,4 @@
-import { fields, languages, priorities, review } from './rules.js';
-import { allPriorities, buildQueue, verificationFilter } from './queue.js';
+import { fields, groupReports, languages, priorities, review } from './rules.js';
 import { examples, replayReports, score } from './demo.js';
 import { coordinates, renderMap } from './map.js';
 import { translated } from './i18n.js';
@@ -37,7 +36,8 @@ let editing;
 let trustResult;
 let selectedId;
 let pinnedId;
-let queueFilter = allPriorities;
+let priorityFilter = 'All reports';
+let verificationOnly = false;
 
 function syncReport(key, raw) {
   if (!raw) {
@@ -169,38 +169,50 @@ function queueRow([report, ...duplicates]) {
   return row;
 }
 
-function renderQueueControls({ totals, activeCount, verificationCount }) {
-  const scale = Math.max(1, ...Object.values(totals));
-  get('severity-bars').replaceChildren(...priorities.map(priority => {
+function render() {
+  const focusedId = document.activeElement?.id;
+  const all = [...reports.values()];
+  const active = groupReports(all.filter(report => report.status !== 'Rejected'));
+  const rejected = all.filter(report => report.status === 'Rejected');
+  const requiresReview = group => group.some(report => report.status === 'Needs human verification');
+  const visible = active.filter(group => verificationOnly ? requiresReview(group) :
+    priorityFilter === 'All reports' || group[0].priority === priorityFilter);
+  const selected = [...visible, ...rejected.map(report => [report])].find(([report]) => report.id === pinnedId) ?? visible[0];
+  selectedId = selected?.[0].id;
+  const totals = priorities.map(priority => active.filter(([report]) => report.priority === priority).length);
+  const scale = Math.max(1, ...totals);
+  get('severity-bars').replaceChildren(...priorities.map((priority, index) => {
     const row = element('div', undefined, 'severity-row ' + priority.toLowerCase());
     row.setAttribute('role', 'listitem');
     const meter = element('meter', undefined, 'severity-meter');
     meter.max = scale;
-    meter.value = totals[priority];
+    meter.value = totals[index];
     meter.setAttribute('aria-hidden', 'true');
-    row.append(element('span', t(priority)), meter, element('strong', String(totals[priority])));
+    row.append(element('span', t(priority)), meter, element('strong', String(totals[index])));
     return row;
   }));
-  get('verify-count').textContent = verificationCount;
-  get('verify-filter').setAttribute('aria-pressed', String(queueFilter === verificationFilter));
-  get('counts').replaceChildren(...[allPriorities, ...priorities].map((priority, index) => {
-    const total = index ? totals[priority] : activeCount;
+  get('verify-count').textContent = active.filter(requiresReview).length;
+  get('verify-filter').setAttribute('aria-pressed', String(verificationOnly));
+  get('counts').replaceChildren(...['All reports', ...priorities].map((priority, index) => {
+    const total = index ? totals[index - 1] : active.length;
     const button = element('button', undefined, 'count ' + (index ? priority.toLowerCase() : 'all'));
     button.id = 'filter-' + index;
     button.type = 'button';
-    button.setAttribute('aria-pressed', String(queueFilter === priority));
+    button.setAttribute('aria-pressed', String(!verificationOnly && priorityFilter === priority));
     button.append(element('span', t(priority)), element('strong', String(total)));
-    button.addEventListener('click', () => setQueueFilter(priority));
+    button.addEventListener('click', () => {
+      pinnedId = undefined;
+      verificationOnly = false;
+      priorityFilter = priority;
+      render();
+    });
     return button;
   }));
-}
-
-function renderQueue({ visible, rejected, selected, activeCount }) {
   const queue = get('queue');
   const list = element('ul', undefined, 'queue-list');
   list.append(...visible.map(queueRow));
   queue.replaceChildren(list);
-  if (!visible.length) queue.append(element('p', t(queueFilter === verificationFilter ? 'No reports need verification' : activeCount ? 'No reports at this priority' :
+  if (!visible.length) queue.append(element('p', t(verificationOnly ? 'No reports need verification' : active.length ? 'No reports at this priority' :
     'No active reports. Add messages to begin triage.'), 'empty'));
   if (rejected.length) {
     const archive = element('details', undefined, 'archive');
@@ -214,28 +226,16 @@ function renderQueue({ visible, rejected, selected, activeCount }) {
   }
   get('evidence').replaceChildren(selected ? card(selected[0], selected.slice(1)) :
     element('p', t('Select a report to review its source and extracted details'), 'empty'));
-}
-
-function render() {
-  const focusedId = document.activeElement?.id;
-  const all = [...reports.values()];
-  const view = buildQueue(all, queueFilter, pinnedId);
-  selectedId = view.selected?.[0].id;
-  renderQueueControls(view);
-  renderQueue(view);
   renderMap(get('map'), get('pins'), all);
   get('map-empty').hidden = !get('map').hidden;
   if (/^(queue|filter|report)-/.test(focusedId ?? '')) get(focusedId)?.focus({ preventScroll: true });
 }
 
-function setQueueFilter(filter) {
-  pinnedId = undefined;
-  queueFilter = filter;
-  render();
-}
-
 get('verify-filter').addEventListener('click', () => {
-  setQueueFilter(queueFilter === verificationFilter ? allPriorities : verificationFilter);
+  pinnedId = undefined;
+  verificationOnly = !verificationOnly;
+  priorityFilter = 'All reports';
+  render();
 });
 
 function apply(report, action, edits) {
@@ -245,8 +245,8 @@ function apply(report, action, edits) {
   if (action === 'Edit') next.coordinates = coordinates(edits.latitude, edits.longitude, next.data.location);
   const persisted = save(next);
   if (current.id === selectedId) pinnedId = next.id;
-  if (current.id === selectedId && next.status !== 'Rejected' && priorities.includes(queueFilter)) {
-    queueFilter = next.priority;
+  if (current.id === selectedId && next.status !== 'Rejected' && priorityFilter !== 'All reports') {
+    priorityFilter = next.priority;
   }
   render();
   const updated = get('report-' + next.id);
