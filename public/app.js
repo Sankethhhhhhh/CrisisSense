@@ -1,11 +1,50 @@
-import { duplicateKey, fields, priorities, review } from './rules.js';
+import { fields, groupReports, languages, priorities, review } from './rules.js';
+import { examples, replayReports, score } from './demo.js';
+import { coordinates, renderMap } from './map.js';
+import { translated } from './i18n.js';
 
 const get = id => document.getElementById(id);
 const labels = { language: 'Language', location: 'Location', people: 'People', injuries: 'Injuries',
   resources: 'Resources needed', urgency: 'Reported urgency', reason: 'Incident evidence' };
-const reports = [];
+const reports = new Map();
+const reportPrefix = 'crisissense.report.';
 const editor = get('editor');
+const locale = get('locale');
+const t = label => translated(label, locale.value);
 let editing;
+let trustResult;
+
+function syncReport(key, raw) {
+  if (!raw) {
+    reports.delete(key.slice(reportPrefix.length));
+    return;
+  }
+  try {
+    const report = JSON.parse(raw);
+    if (key === reportPrefix + report.id && priorities.includes(report.priority)) reports.set(report.id, report);
+  } catch { /* Ignore malformed records. */ }
+}
+
+try {
+  for (const key of Object.keys(localStorage).filter(key => key.startsWith(reportPrefix))) {
+    syncReport(key, localStorage.getItem(key));
+  }
+} catch { /* Intake remains available when storage is blocked. */ }
+
+addEventListener('storage', event => {
+  if (event.key?.startsWith(reportPrefix)) {
+    syncReport(event.key, event.newValue);
+    render();
+  }
+});
+
+function save(report) {
+  reports.set(report.id, report);
+  try {
+    localStorage.setItem(reportPrefix + report.id, JSON.stringify(report));
+    return true;
+  } catch { return false; }
+}
 
 function element(tag, value, className) {
   const node = document.createElement(tag);
@@ -16,25 +55,37 @@ function element(tag, value, className) {
 
 function card(report, duplicates) {
   const article = element('article', undefined, report.priority.toLowerCase());
+  article.id = 'report-' + report.id;
+  article.tabIndex = -1;
   const meta = element('div', undefined, 'meta');
-  meta.append(element('span', report.priority, 'badge'), element('strong', report.status));
-  article.append(meta, element('p', report.ranking), element('blockquote', report.source));
-  if (report.issues.length) article.append(element('p', report.issues.join(' · ')));
+  meta.append(element('span', t(report.priority), 'badge'), element('strong', t(report.status)));
+  if (report.simulated) meta.append(element('small', t('Simulated report')));
+  article.append(meta, element('p', t(report.ranking)), element('blockquote', report.source));
+  if (report.issues.length) article.append(element('p', report.issues.map(t).join(' · ')));
   const details = element('dl');
   for (const [field, label] of Object.entries(labels)) {
     const group = element('div');
-    group.append(element('dt', label), element('dd', report.data[field] ?? 'Unknown'));
+    group.append(element('dt', t(label)), element('dd', report.data[field] ?? t('Unknown')));
     details.append(group);
   }
   const confidence = element('div');
-  confidence.append(element('dt', 'Extraction confidence'), element('dd', report.data.confidence === null ?
-    'Unknown' : Math.round(report.data.confidence * 100) + '%'));
+  confidence.append(element('dt', t('Extraction confidence')), element('dd', report.data.confidence === null ?
+    t('Unknown') : Math.round(report.data.confidence * 100) + '%'));
   details.append(confidence);
   article.append(details);
-  if (report.suggestions.length) article.append(element('p', 'Suggested response · ' + report.suggestions.join(', ')));
+  if (report.suggestions.length) article.append(element('p', t('Suggested response') + ' · ' + report.suggestions.map(t).join(', ')));
+  if (report.history?.length) {
+    const history = element('details');
+    const events = element('ul');
+    for (const event of report.history) {
+      events.append(element('li', t(event.action) + ' · ' + new Date(event.at).toLocaleString(locale.value)));
+    }
+    history.append(element('summary', t('Review history')), events);
+    article.append(history);
+  }
   if (duplicates.length) {
     const detail = element('details');
-    detail.append(element('summary', duplicates.length + ' linked duplicate reports'));
+    detail.append(element('summary', t('Linked reports') + ' (' + duplicates.length + ')'));
     for (const duplicate of duplicates) detail.append(card(duplicate, []));
     article.append(detail);
   }
@@ -42,7 +93,7 @@ function card(report, duplicates) {
     const actions = element('div', undefined, 'actions');
     for (const action of ['Confirm', 'Edit', 'Reject']) {
       if (action === 'Confirm' && report.status === 'Confirmed') continue;
-      const button = element('button', action);
+      const button = element('button', t(action));
       button.addEventListener('click', () => action === 'Edit' ? openEditor(report) : apply(report, action));
       actions.append(button);
     }
@@ -52,48 +103,62 @@ function card(report, duplicates) {
 }
 
 function render() {
-  const groups = new Map();
-  for (const report of [...reports].sort((a, b) =>
-    priorities.indexOf(a.priority) - priorities.indexOf(b.priority) || a.createdAt - b.createdAt)) {
-    const key = duplicateKey(report) ?? report.id;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(report);
-  }
-  const active = [...groups.values()].filter(([report]) => report.status !== 'Rejected');
-  const rejected = reports.filter(report => report.status === 'Rejected');
+  const all = [...reports.values()];
+  const active = groupReports(all.filter(report => report.status !== 'Rejected'));
+  const rejected = all.filter(report => report.status === 'Rejected');
   get('counts').replaceChildren(...priorities.map(priority => element('div',
-    priority + ' ' + active.filter(([report]) => report.priority === priority).length, 'count ' + priority.toLowerCase())));
+    t(priority) + ' ' + active.filter(([report]) => report.priority === priority).length, 'count ' + priority.toLowerCase())));
   const queue = get('queue');
   queue.replaceChildren(...active.map(([report, ...duplicates]) => card(report, duplicates)));
-  if (!active.length) queue.append(element('p', 'No active reports. Add messages to begin triage.', 'empty'));
+  if (!active.length) queue.append(element('p', t('No active reports. Add messages to begin triage.'), 'empty'));
   if (rejected.length) {
     const archive = element('details');
-    archive.append(element('summary', 'Rejected reports (' + rejected.length + ')'),
+    archive.append(element('summary', t('Rejected reports') + ' (' + rejected.length + ')'),
       ...rejected.map(report => card(report, [])));
     queue.append(archive);
   }
+  renderMap(get('map'), get('pins'), all);
+  get('map-empty').hidden = !get('map').hidden;
 }
 
 function apply(report, action, edits) {
-  const index = reports.findIndex(item => item.id === report.id);
-  reports[index] = review(report, action, edits);
+  const current = reports.get(report.id);
+  if (!current) return;
+  const next = review(current, action, edits);
+  if (action === 'Edit') next.coordinates = coordinates(edits.latitude, edits.longitude, next.data.location);
+  const persisted = save(next);
   render();
-  get('feedback').textContent = action === 'Edit' ? 'Report updated. Review and confirm the changes.' :
-    action === 'Confirm' ? 'Report confirmed.' : 'Report rejected.';
+  const updated = get('report-' + next.id);
+  for (let parent = updated?.parentElement; parent; parent = parent.parentElement) {
+    if (parent.tagName === 'DETAILS') parent.open = true;
+  }
+  updated?.focus();
+  get('feedback').textContent = t(!persisted ? 'Queue could not be saved in this browser.' :
+    action === 'Edit' ? 'Report updated. Review and confirm the changes.' :
+    action === 'Confirm' ? 'Report confirmed.' : 'Report rejected.');
 }
 
 function openEditor(report) {
   editing = report;
   get('edit-error').textContent = '';
   get('edit-fields').replaceChildren(...fields.map(field => {
-    const label = element('label', labels[field]);
-    const input = element('input');
+    const label = element('label', t(labels[field]));
+    const input = element(field === 'language' ? 'select' : 'input');
+    if (field === 'language') {
+      for (const language of ['', ...languages]) {
+        const option = element('option', language || t('Unknown'));
+        option.value = language;
+        input.append(option);
+      }
+    }
     input.name = field;
     input.maxLength = 1000;
     input.value = report.data[field] ?? '';
     label.append(input);
     return label;
   }));
+  get('edit-form').elements.latitude.value = report.coordinates?.lat ?? '';
+  get('edit-form').elements.longitude.value = report.coordinates?.lon ?? '';
   editor.showModal();
 }
 
@@ -106,41 +171,120 @@ get('edit-form').addEventListener('submit', event => {
 get('cancel').addEventListener('click', () => editor.close());
 
 get('sample').addEventListener('click', () => {
-  get('messages').value = [
-    'North Ferry Ghat pe 4 log फँस गए, need rescue boat now.',
-    'College Road e 2 jon atke ache, pani barche.',
-    'At West Shelter we need drinking water.',
-    'Paani badh raha hai, help please.',
-  ].join('\n');
+  get('messages').value = examples.map(([message]) => message).join('\n');
   get('messages').focus();
 });
 
-get('intake').addEventListener('submit', async event => {
+function lines(text) {
+  return text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+}
+
+async function requestReports(messages) {
+  const token = get('access').value;
+  const response = await fetch('/api/triage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+    body: JSON.stringify({ messages }),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error ?? 'Intake failed. Try again.');
+  return result.reports;
+}
+
+async function run(button, feedback, work) {
+  if (button.disabled) return;
+  button.disabled = true;
+  feedback.textContent = t('Processing reports…');
+  try { await work(); }
+  catch (error) { feedback.textContent = t(error.message); }
+  finally { button.disabled = false; }
+}
+
+function summarize(batch, saved) {
+  const manual = batch.filter(report => report.data.confidence === null && !report.simulated).length;
+  get('feedback').textContent = saved
+    ? t('Reports added') + ' · ' + batch.length + (manual ? ' · ' + t('Awaiting manual triage') + ' · ' + manual : '')
+    : t('Queue could not be saved in this browser.');
+}
+
+get('intake').addEventListener('submit', event => {
   event.preventDefault();
   const textarea = get('messages');
-  const messages = textarea.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const input = textarea.value;
   const button = event.currentTarget.querySelector('[type=submit]');
-  button.disabled = true;
-  get('feedback').textContent = 'Processing reports…';
-  try {
-    const token = get('access').value;
-    const response = await fetch('/api/triage', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
-      body: JSON.stringify({ messages }),
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error ?? 'Intake failed. Try again.');
-    reports.push(...result.reports);
-    if (textarea.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n') === messages.join('\n')) {
-      textarea.value = '';
-    }
+  run(button, get('feedback'), async () => {
+    const batch = await requestReports(lines(input));
+    const saved = batch.map(save);
     render();
-    const manual = result.reports.filter(report => report.data.confidence === null).length;
-    get('feedback').textContent = result.reports.length + ' added. ' +
-      (manual ? manual + ' awaiting manual triage because AI is unavailable.' : '');
-  } catch (error) { get('feedback').textContent = error.message; }
-  finally { button.disabled = false; }
+    summarize(batch, saved.every(Boolean));
+    if (textarea.value === input) textarea.value = '';
+  });
+});
+
+get('replay').addEventListener('click', event => {
+  run(event.currentTarget, get('feedback'), async () => {
+    const batch = replayReports();
+    let saved = true;
+    for (const report of batch) {
+      saved = save(report) && saved;
+      render();
+      await new Promise(resolve => setTimeout(resolve, 650));
+    }
+    summarize(batch, saved);
+  });
+});
+
+function renderScore() {
+  if (!trustResult) return;
+  const { correct, tested, unsupported, emitted, processed } = trustResult;
+  const metric = (label, count, total) => t(label) + ' · ' + (total ?
+    (100 * count / total).toFixed(1) + '% (' + count + '/' + total + ')' : t('Unknown'));
+  get('score-result').textContent = tested ? [
+    metric('Field accuracy', correct, tested),
+    metric('Hallucination rate', unsupported, emitted),
+    t('Reports scored') + ' · ' + processed + '/' + examples.length,
+  ].join(' · ') : t('No model results to score.');
+}
+
+get('score').addEventListener('click', event => {
+  run(event.currentTarget, get('score-result'), async () => {
+    trustResult = score(await requestReports(examples.map(([message]) => message)));
+    renderScore();
+  });
+});
+
+get('voice').addEventListener('click', () => {
+  const Voice = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  const button = get('voice');
+  const feedback = get('feedback');
+  const unavailable = () => { feedback.textContent = t('Voice input unavailable. Type or paste a message.'); };
+  if (!Voice) return unavailable();
+  try {
+    const recognition = new Voice();
+    recognition.lang = { en: 'en-IN', hi: 'hi-IN', bn: 'bn-IN' }[locale.value];
+    recognition.onresult = event => {
+      const textarea = get('messages');
+      const input = [...lines(textarea.value), event.results[0][0].transcript].join('\n');
+      textarea.value = input.slice(0, textarea.maxLength);
+      feedback.textContent = '';
+      textarea.focus();
+    };
+    recognition.onerror = unavailable;
+    recognition.onend = () => { button.disabled = false; };
+    recognition.start();
+    button.disabled = true;
+    feedback.textContent = t('Listening…');
+  } catch { unavailable(); }
+});
+
+const staticLabels = [...document.querySelectorAll(
+  '[data-i18n], main h1, .notice, #intake-title, #intake-help, #intake label, #intake button, #editor h2, #editor button',
+)].map(node => [node, node.textContent.trim()]);
+locale.addEventListener('change', () => {
+  document.documentElement.lang = locale.value;
+  for (const [node, label] of staticLabels) node.textContent = t(label);
+  render();
+  renderScore();
 });
 
 render();

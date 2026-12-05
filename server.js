@@ -5,6 +5,9 @@ import handler from './api/triage.js';
 const assets = new Map([
   ['/', ['public/index.html', 'text/html']],
   ['/rules.js', ['public/rules.js', 'text/javascript']],
+  ['/demo.js', ['public/demo.js', 'text/javascript']],
+  ['/i18n.js', ['public/i18n.js', 'text/javascript']],
+  ['/map.js', ['public/map.js', 'text/javascript']],
   ['/app.js', ['public/app.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']],
 ]);

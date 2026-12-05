@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { triage, validate } from '../lib/triage.js';
-import { duplicateKey, prioritize, review } from '../public/rules.js';
+import { duplicateKey, groupReports, prioritize, review } from '../public/rules.js';
+import { examples, replayReports, score } from '../public/demo.js';
+import { coordinates } from '../public/map.js';
 
 const source = 'North Ghat pe 4 log trapped.';
 const fields = { language: 'Mixed', location: 'North Ghat', people: '4',
@@ -11,6 +13,46 @@ test('rising water gets prompt review even when location is missing', () => {
   for (const reason of ['Water is rising', 'Paani badh raha hai', 'Pani barche']) {
     assert.equal(prioritize({ reason, location: null }).priority, 'Medium');
   }
+});
+
+test('duplicates require matching location and incident evidence in the same time window', () => {
+  const original = { source, createdAt: 100, data: fields, priority: 'Critical', status: 'Ready for review' };
+  const related = { ...original, createdAt: 200, source: 'Update: 4 log trapped by North Ghat.' };
+  const later = { ...related, createdAt: 100 + 31 * 60_000 };
+  const unlocated = { ...related, source: '4 log trapped.', data: { ...fields, location: null } };
+  const other = { ...related, source: 'Update: 8 log trapped by North Ghat.', data: { ...fields, people: '8' } };
+  assert.deepEqual(groupReports([related, unlocated, later, original, other]).map(group => group.length), [2, 1, 1, 1]);
+});
+
+test('trust scores known and unknown fields and excludes unavailable model results', () => {
+  const reports = examples.map(([, data]) => ({ data: { ...data, confidence: 1 } }));
+  assert.deepEqual(score(reports), { tested: 25, correct: 25, emitted: 7, unsupported: 0, processed: 5 });
+  reports[1].data.location = 'Invented location';
+  assert.equal(score(reports).unsupported, 1);
+  reports[1].data.confidence = null;
+  assert.equal(score(reports).processed, 4);
+  assert.equal(score(reports).unsupported, 0);
+});
+
+test('offline replay groups the duplicate without blending live reports', () => {
+  const replay = replayReports();
+  const incidents = groupReports(replay);
+  assert.equal(replay.length, 6);
+  assert.equal(incidents.length, 5);
+  assert.equal(incidents[0].length, 2);
+  assert.equal(incidents[0][0].priority, 'Critical');
+  assert.equal(replay.at(-1).status, 'Needs human verification');
+  assert.ok(replay.every(report => report.simulated && report.data.confidence === null));
+  const live = { ...incidents[0][0], id: 'live', simulated: false };
+  assert.equal(groupReports([...replay, live]).length, 6);
+});
+
+test('map coordinates require an explicit location and valid bounds', () => {
+  assert.deepEqual(coordinates('22.5', '88.3', 'North Ghat'), { lat: 22.5, lon: 88.3 });
+  assert.equal(coordinates('', '', null), null);
+  assert.throws(() => coordinates('22.5', '', 'North Ghat'));
+  assert.throws(() => coordinates('91', '88.3', 'North Ghat'));
+  assert.throws(() => coordinates('22.5', '88.3', null));
 });
 
 test('validates literal evidence and keeps absent facts null', () => {

@@ -1,78 +1,46 @@
-# Disaster Report Triage
+# CrisisSense
 
-**Status:** Local prototype. Deployment URL and public GitHub URL are pending.
+CrisisSense is a disaster-report triage desk for control-room operators. It turns single or bulk citizen messages in Hindi, Romanized Bengali, English, or mixed language into a ranked queue with evidence and a reason for each priority.
 
-> This is a decision-support prototype, not a real emergency service. Operators make all verification and dispatch decisions.
+> This is a decision-support prototype, not a real emergency service. Use synthetic reports only. Operators make all verification and dispatch decisions.
 
-## Problem
+## Run locally
 
-During floods, cyclones, and other disasters, control rooms receive more citizen reports than operators can review quickly. A single message can mix Hindi, Romanized Bengali, and English. Reports can contain typos, emoji, missing locations, duplicate sightings, or prank claims. Operators need to see what requires immediate attention, why it was ranked that way, and what they still need to verify.
+1. Install Node.js 22 or newer. Run `npm start` and open [the local desk](http://127.0.0.1:3000).
+2. Select **Simulate Night** for a replay of six labelled reports, including a duplicate and a suspicious report. Replay requires no credentials or network calls.
+3. For live extraction, copy `.env.example` to `.env`. Set a Gemini API key from a free-tier project and set a strong, separate `TRIAGE_ACCESS_TOKEN`. Restart the server, then enter that access code in the intake panel. The app accepts up to six reports per request and 2,000 characters per report.
+4. Run `npm test`.
 
 ## Operator workflow
 
-1. Paste a single message or submit a batch. Each report receives its own result, including when some messages in the batch fail.
-2. Review the queue in Critical, High, Medium, and Low priority order. Each card shows its ranking reason, source evidence, and verification status. Within a priority tier, show the oldest reports first.
-3. Confirm, Edit, or Reject reports flagged **Needs human verification**. Edits trigger validation and recalculate priority and incident grouping. Keep operator decisions in an audit trail.
-4. Review suggested teams and supplies in priority order. The operator handles dispatch outside the app.
+- Paste one report per line or use voice input in a browser that supports speech recognition. The browser may use its speech service. Review the transcript before submitting.
+- Review the Critical, High, Medium, and Low queue, including flagged reports. Every card includes the masked message, extraction fields, and a ranking reason.
+- Confirm, Edit, or Reject a report. Edits recalculate its priority and require confirmation. The review history records operator actions. The queue persists across refreshes and syncs between tabs on the same browser profile and origin.
+- Enter verified latitude and longitude in **Edit**, then **Confirm** to plot the report. The coordinate map provides links to OpenStreetMap for geographic context. Rejected reports and pending edits are excluded.
+- Use the language selector for English, Hindi, or Bengali controls. Citizen messages and their excerpts remain in the original language.
 
-## Architecture and proposed tools
+## Architecture
 
-The first build uses Node.js 22+ and browser JavaScript with no package dependencies. The server calls Gemini and validates structured responses. The browser holds the queue and review history in memory for the current tab. Refreshing clears the queue. The Next.js/PostgreSQL stack below describes a possible shared, persistent deployment.
+The application uses Node.js, native browser modules, the Gemini REST API, the built-in Node.js test runner, and GitHub Actions. Vercel serves the static browser assets and the server-side intake function. Each browser profile has its own queue and review history.
 
-### Run locally
+| Stage | Versioned component | Responsibility |
+| --- | --- | --- |
+| Extractor | `prompts/extractor-v1.js`, `lib/triage.js` | Mask common personal identifiers, pass the report as untrusted content, request structured JSON from Gemini, and validate the response against the masked source. |
+| Prioritizer | `public/rules.js` | Rank by documented threat, injury, and resource signals. Explain the rule and keep uncertain reports visible. |
+| Deduper | `public/rules.js` | Group reports within 30 minutes when their locations and incident evidence match. Keep reports with unknown locations, conflicting fields, or materially different text evidence separate. |
+| Planner | `public/rules.js` | Suggest teams and supplies in queue order. The operator handles dispatch outside the app. |
+| Auditor | `public/rules.js` | Flag missing fields, suspicious wording, low confidence, and AI failures. Record operator decisions and stage versions. |
 
-1. Run `npm start` and open [the local triage desk](http://127.0.0.1:3000).
-2. Load sample messages to exercise manual review. To enable Gemini, copy `.env.example` to `.env` and set `GEMINI_API_KEY` and a strong `TRIAGE_ACCESS_TOKEN`. Enter the access code in the intake panel.
-3. Run `npm test` for the Node.js test suite.
+The prompt defines field semantics, null handling, and literal evidence requirements. Gemini sees the masked message separately from the system instruction and has no tools. The server verifies response shape, types, confidence bounds, and source excerpts. An unsupported response or API failure goes to manual review with unknown fields left null. Source matching limits invented text. Operators still verify that an excerpt belongs in its assigned field and that the reported claim is credible.
 
-For Vercel, import the public repository using the included config. Set the same server environment variables and keep Gemini billing disabled. Publish only a synthetic-data demo.
+## Trust and security
 
-- **Next.js and TypeScript** for the responsive interface and server routes. Use keyboard-operable controls, visible focus, and text priority labels alongside color.
-- **Gemini** for server-side structured extraction. Constrain the response with a schema and validate it again with **Zod** before accepting it.
-- **PostgreSQL** for reports, incident groups, operator decisions, and audit events. Keep access to the operator queue authenticated.
-- **Vitest** for pipeline and validation tests and **Playwright** for operator workflows. Use **GitHub Actions** for CI and target **Vercel** for deployment.
+The **Trust** panel runs five labelled synthetic messages through the live API. It shows field accuracy over the labelled fields and hallucination rate as unsupported non-null factual values divided by emitted factual values on the fixture. Results include denominators and extraction coverage. The suite includes multilingual text, missing evidence, and a suspicious prompt. A passing fixture measures performance on those examples.
 
-### Free deployment
+API secrets stay on the server. Git ignores `.env`. The intake access code gates live AI requests, report text is rendered as text, and the app uses a same-origin Content Security Policy. PII masking covers common phone and email patterns and explicitly labelled names. Queue storage is local to the browser and should contain synthetic data only.
 
-- Use [Vercel Hobby](https://vercel.com/docs/plans/hobby) for the personal, non-commercial demo and [Neon Free](https://neon.com/blog/neon-free-plan-1-gb-per-project) for PostgreSQL. Use the included hosting URL.
-- Use an eligible model on the [Gemini API free tier](https://ai.google.dev/gemini-api/docs/pricing) with billing disabled. Cap submissions and route reports to manual review when the API quota runs out.
-- Use synthetic reports for the public prototype and labelled tests. Free-tier Gemini inputs may be used to improve Google's products.
-- Use a static resource list. For the optional map, plot operator-confirmed coordinates on a bundled regional map to avoid a geocoding or tile API dependency.
+## Vercel deployment
 
-### Pipeline and prompt structure
+Use [Vercel Hobby](https://vercel.com/docs/plans/hobby) for the personal, non-commercial demo and the [Gemini API free tier](https://ai.google.dev/gemini-api/docs/pricing) with Gemini billing disabled. Use synthetic reports with the free API. Gemini quota failures fall back to manual review.
 
-| Stage | Responsibility |
-| --- | --- |
-| Extractor | Use Gemini to identify language, location, number of people, injuries, resources needed, reported urgency, confidence, and extraction reason. Attach source excerpts to factual fields. |
-| Prioritizer | Apply deterministic rules. Immediate threats to life rank Critical, serious time-sensitive needs rank High, urgent needs without immediate danger rank Medium, and informational reports rank Low. Keep unresolved reports visible for verification. |
-| Deduper | Group reports only when both contain compatible location evidence and their incident type and timing align. Keep ambiguous matches separate and preserve each linked report. Never merge reports with missing location evidence. |
-| Planner | Map incident needs to suggested teams and supplies, ordered by priority. |
-| Auditor | Check schema validity and evidence, flag unclear or suspicious reports and low-confidence extractions, and record the stage versions and any operator overrides. |
-
-The Gemini prompt lives in `prompts/extractor-v1.js`. The deterministic rules in `public/rules.js` are versioned together as `rules-v2`. The extraction prompt defines field meanings and null handling. The server passes the masked citizen message separately as untrusted input. Model confidence is a review signal.
-
-The current deduper groups only matching normalized reports with location evidence. PII masking covers common phone, email, and explicitly labelled name patterns. Literal source checks catch invented text. Operators still need to verify that Gemini assigned each excerpt to the right field.
-
-## Data handling and failure recovery
-
-- Unknown factual fields stay `null`. Require supporting text for accepted model-extracted facts and send ambiguous fields for operator review. Build ranking reasons from accepted evidence and the rule applied. Source excerpts support verification of what was reported, while operator review determines whether the claim is credible.
-- Mask personal identifiers before sending messages to Gemini and before storing, displaying, or logging report text. Preserve incident location evidence needed for response and restrict access to the operator queue. Store Gemini credentials in server-only environment variables.
-- Limit batch and message sizes, rate-limit submissions, and render citizen and model text as plain text. Treat instructions embedded in reports as data and give Gemini no tools or dispatch permissions.
-- On timeouts, rate limits, or invalid model responses, preserve the masked report in the manual review queue. Leave unsupported fields unknown, show the processing status, and allow retry or manual triage.
-
-## Tests and acceptance
-
-- Cover mixed-language messages, Romanized Bengali, typos, emoji, missing locations and counts, ambiguous incidents, and suspicious reports.
-- Verify that missing locations prevent merging, Critical reports stay visible when flagged, and Confirm, Edit, and Reject produce consistent queue and audit updates.
-- Exercise prompt injection, XSS rendering, PII masking, API failures, and batch partial failures. Check keyboard navigation and mobile layouts.
-- Use a labelled test set to measure field accuracy and unsupported assertions as a share of emitted factual values. Target zero unsupported assertions on the test set and report the sample size alongside the result.
-
-## 24-hour delivery plan
-
-| Time | Milestone |
-| --- | --- |
-| Hours 0–8 | Build single and bulk intake, Gemini extraction, schema validation, and the ranked queue. |
-| Hours 8–16 | Add operator actions, deduplication, resource suggestions, audit history, and manual fallback. |
-| Hours 16–24 | Run tests, check accessibility and mobile layout, deploy, and publish the public GitHub repository. Add verified links and setup instructions here. |
-
-After the core workflow passes acceptance, add the live dashboard with **Simulate Night** replay, a **Trust** panel with labelled-set accuracy and hallucination rate, Hindi and Bengali UI, voice input, and a map that plots only operator-verified locations.
+Import [CrisisSense](https://github.com/Sankethhhhhhh/CrisisSense) from GitHub with **Other** as the framework and `public` as the output directory. The included `vercel.json` sets those defaults. Add `GEMINI_API_KEY`, `GEMINI_MODEL`, and `TRIAGE_ACCESS_TOKEN` as server environment variables, then deploy the `main` branch. Verify replay, authenticated live intake, and unauthenticated rejection on the deployment.

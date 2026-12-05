@@ -8,7 +8,9 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header><div class="wrap"><strong>Disaster triage desk</strong></div></header>
+  <header><div class="wrap top"><strong>CrisisSense</strong><label>Language / भाषा / ভাষা
+    <select id="locale"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select>
+  </label></div></header>
   <main class="wrap">
     <h1>Incident queue</h1>
     <p class="notice">Decision-support prototype. This is not a real emergency service. Use synthetic reports only.</p>
@@ -19,10 +21,12 @@
           <label for="messages">Citizen messages</label>
           <p id="intake-help">Enter one report per line, up to six at a time.</p>
           <textarea id="messages" rows="8" required maxlength="12005" aria-describedby="intake-help"></textarea>
-          <label for="access">Operator access code <small>(when configured)</small></label>
+          <label for="access">Operator access code</label>
           <input id="access" type="password" autocomplete="off">
           <button class="primary" type="submit">Triage reports</button>
           <button class="sample" id="sample" type="button">Load sample messages</button>
+          <button class="sample" id="replay" type="button">Simulate Night</button>
+          <button class="sample" id="voice" type="button">Voice input</button>
         </form>
         <p id="feedback" role="status"></p>
       </aside>
@@ -31,11 +35,26 @@
         <div id="queue"></div>
       </section>
     </div>
+    <section class="extras" aria-label="Demo tools">
+      <article>
+        <h2 data-i18n>Trust</h2>
+        <button id="score" type="button" data-i18n>Run labelled test</button>
+        <p id="score-result" role="status"></p>
+      </article>
+      <article>
+        <h2 data-i18n>Verified locations</h2>
+        <p id="map-empty" data-i18n>Confirm a report with coordinates to plot it here.</p>
+        <canvas id="map" width="560" height="310" role="img" aria-label="Latitude and longitude plot" hidden></canvas>
+        <ol id="pins"></ol>
+      </article>
+    </section>
   </main>
   <dialog id="editor">
     <form id="edit-form">
       <h2>Edit report</h2>
       <div id="edit-fields"></div>
+      <label><span data-i18n>Latitude</span><input name="latitude" inputmode="decimal"></label>
+      <label><span data-i18n>Longitude</span><input name="longitude" inputmode="decimal"></label>
       <p id="edit-error" role="alert"></p>
       <div class="actions"><button class="primary">Save changes</button><button type="button" id="cancel">Cancel</button></div>
     </form>

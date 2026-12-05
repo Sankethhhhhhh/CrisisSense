@@ -33,9 +33,30 @@ export function duplicateKey(report) {
   const { source, data, status } = report;
   if (!data.location || !data.reason || status === 'Rejected') return null;
   const normalize = text => text.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
-  const assertedLocation = source.normalize('NFKC').toLowerCase().includes(data.location.normalize('NFKC').toLowerCase());
-  if (!assertedLocation && status !== 'Confirmed') return null;
-  return JSON.stringify([normalize(data.location), normalize(data.reason), normalize(source)]);
+  const message = normalize(source);
+  if ((!message.includes(normalize(data.location)) || !message.includes(normalize(data.reason))) &&
+    status !== 'Confirmed') return null;
+  return JSON.stringify([Boolean(report.simulated), normalize(data.location), normalize(data.reason),
+    ...['people', 'injuries', 'resources'].map(field => normalize(data[field] ?? ''))]);
+}
+
+export function groupReports(reports) {
+  const groups = [];
+  const byEvidence = new Map();
+  const ordered = [...reports].sort((a, b) => a.createdAt - b.createdAt);
+  for (const report of ordered) {
+    const key = duplicateKey(report);
+    const existing = key && byEvidence.get(key);
+    if (existing && report.createdAt - existing[0].createdAt <= 30 * 60_000) {
+      existing.push(report);
+    } else {
+      const group = [report];
+      groups.push(group);
+      if (key) byEvidence.set(key, group);
+    }
+  }
+  const order = (a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority) || a.createdAt - b.createdAt;
+  return groups.map(group => group.sort(order)).sort(([a], [b]) => order(a, b));
 }
 
 export function plan(data, priority, status) {
