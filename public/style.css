@@ -90,6 +90,7 @@ header { background: var(--navy); color: white; }
 .wordmark::before { content: ""; width: 20px; height: 18px; background: #a9e0e8; clip-path: polygon(0 46%, 26% 46%, 42% 0, 65% 78%, 76% 46%, 100% 46%, 100% 62%, 85% 62%, 62% 100%, 40% 24%, 34% 62%, 0 62%); }
 .page-heading { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 16px; padding-block: 24px 20px; }
 .briefing { padding-block: 8px; }
+.prototype-note { margin-top: 8px; color: var(--muted); font-size: 13px; }
 .heading-actions, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .heading-actions { margin-top: 16px; }
 .historical-panel { margin-bottom: 32px; scroll-margin-top: 16px; }

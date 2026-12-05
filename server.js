@@ -5,6 +5,7 @@ import handler from './api/triage.js';
 const assets = new Map([
   ['/', ['public/index.html', 'text/html']],
   ['/rules.js', ['public/rules.js', 'text/javascript']],
+  ['/queue.js', ['public/queue.js', 'text/javascript']],
   ['/demo.js', ['public/demo.js', 'text/javascript']],
   ['/remal.js', ['public/remal.js', 'text/javascript']],
   ['/i18n.js', ['public/i18n.js', 'text/javascript']],
@@ -42,6 +43,6 @@ createServer(async (req, res) => {
   }
   res.setHeader('Content-Type', asset[1] + '; charset=utf-8');
   res.end(req.method === 'HEAD' ? undefined : await readFile(new URL(asset[0], import.meta.url)));
-}).listen(process.env.PORT || 3000, '127.0.0.1', () => {
+}).listen(process.env.PORT || 3000, process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1', () => {
   console.log('Triage desk at http://127.0.0.1:' + (process.env.PORT || 3000));
 });

@@ -1,0 +1,8 @@
+.gcloudignore
+.git/
+.vercel/
+.env
+.env.*
+node_modules/
+docs/
+*.pdf

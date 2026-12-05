@@ -5,6 +5,7 @@ import { duplicateKey, groupReports, prioritize, review } from '../public/rules.
 import { examples, replayReports, score } from '../public/demo.js';
 import { coordinates } from '../public/map.js';
 import { remalDistricts } from '../public/remal.js';
+import { allPriorities, buildQueue, verificationFilter } from '../public/queue.js';
 
 const source = 'North Ghat pe 4 log trapped.';
 const fields = { language: 'Mixed', location: 'North Ghat', people: '4',
@@ -14,6 +15,22 @@ test('rising water gets prompt review even when location is missing', () => {
   for (const reason of ['Water is rising', 'Paani badh raha hai', 'Pani barche']) {
     assert.equal(prioritize({ reason, location: null }).priority, 'Medium');
   }
+});
+
+test('the verification filter opens the flagged report in a linked incident', () => {
+  const original = { id: 'first', source, createdAt: 100, data: fields, priority: 'Critical', status: 'Ready for review' };
+  const flagged = { ...original, id: 'flagged', createdAt: 200, status: verificationFilter };
+  const rejected = { ...flagged, id: 'rejected', status: 'Rejected' };
+  const reports = [original, flagged, rejected];
+  const normal = buildQueue(reports, allPriorities);
+  assert.deepEqual(normal.selected, [original, flagged]);
+  assert.equal(normal.totals.Critical, 1);
+  assert.equal(normal.verificationCount, 1);
+  assert.deepEqual(normal.rejected, [rejected]);
+  const reviewQueue = buildQueue(reports, verificationFilter);
+  assert.deepEqual(reviewQueue.visible, [[flagged, original]]);
+  assert.deepEqual(reviewQueue.selected, [flagged, original]);
+  assert.equal(buildQueue([original], verificationFilter).selected, undefined);
 });
 
 test('duplicates require matching location and incident evidence in the same time window', () => {

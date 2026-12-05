@@ -82,3 +82,13 @@ For **live Gemini intake**, copy [.env.example](.env.example) to `.env`, set `GE
 ## Deploy to Vercel
 
 Import the repository from the `main` branch. The included [Vercel configuration](vercel.json) uses the **Other** preset and serves browser assets from `public`. Set `GEMINI_API_KEY`, `GEMINI_MODEL`, and `TRIAGE_ACCESS_TOKEN` in Vercel’s server environment. Keep Gemini billing disabled for the free-tier demo. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
+
+## Deploy to Google Cloud Run
+
+Use a Google Cloud project configured for Cloud Run source deployments. From this directory, run:
+
+```sh
+gcloud run deploy crisissense --source . --allow-unauthenticated --min-instances=0 --max-instances=1
+```
+
+Store `GEMINI_API_KEY` and `TRIAGE_ACCESS_TOKEN` in Secret Manager and expose them as environment variables for live intake. The public replay works without credentials. Use the resulting service URL in forms that ask for Cloud Run. [Google Cloud deployment guide](https://docs.cloud.google.com/run/docs/quickstarts/build-and-deploy/deploy-nodejs-service)
