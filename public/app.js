@@ -366,6 +366,12 @@ function runReplay(button, scenario) {
 }
 
 get('replay').addEventListener('click', event => runReplay(event.currentTarget, 'default'));
+get('open-remal').addEventListener('click', () => {
+  const section = get('remal-context');
+  location.hash = section.id;
+  section.focus({ preventScroll: true });
+  section.scrollIntoView();
+});
 get('remal-replay').addEventListener('click', event => runReplay(event.currentTarget, 'remal'));
 
 function renderRemalTable() {

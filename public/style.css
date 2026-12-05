@@ -93,7 +93,6 @@ header { background: var(--navy); color: white; }
 .briefing .notice { max-width: 48ch; }
 .heading-actions, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .heading-actions { margin-top: 16px; }
-.history-link { align-self: center; padding: 8px 4px; font-size: 13px; }
 .historical-panel { margin-bottom: 32px; scroll-margin-top: 16px; }
 .historical-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: var(--history-tint); border-radius: 11px 11px 0 0; }
 .historical-heading p, .source-note { color: var(--muted); font-size: 13px; }
