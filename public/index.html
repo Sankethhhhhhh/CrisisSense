@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Disaster triage desk</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap"><strong>Disaster triage desk</strong></div></header>
+  <main class="wrap">
+    <h1>Incident queue</h1>
+    <p class="notice">Decision-support prototype. This is not a real emergency service. Use synthetic reports only.</p>
+    <div class="desk">
+      <aside aria-labelledby="intake-title">
+        <h2 id="intake-title">Add reports</h2>
+        <form id="intake">
+          <label for="messages">Citizen messages</label>
+          <p id="intake-help">Enter one report per line, up to six at a time.</p>
+          <textarea id="messages" rows="8" required maxlength="12005" aria-describedby="intake-help"></textarea>
+          <label for="access">Operator access code <small>(when configured)</small></label>
+          <input id="access" type="password" autocomplete="off">
+          <button class="primary" type="submit">Triage reports</button>
+          <button class="sample" id="sample" type="button">Load sample messages</button>
+        </form>
+        <p id="feedback" role="status"></p>
+      </aside>
+      <section aria-label="Ranked reports">
+        <div class="counts" id="counts" aria-label="Queue totals"></div>
+        <div id="queue"></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="editor">
+    <form id="edit-form">
+      <h2>Edit report</h2>
+      <div id="edit-fields"></div>
+      <p id="edit-error" role="alert"></p>
+      <div class="actions"><button class="primary">Save changes</button><button type="button" id="cancel">Cancel</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
