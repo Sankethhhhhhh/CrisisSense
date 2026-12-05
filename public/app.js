@@ -2,6 +2,7 @@ import { fields, groupReports, languages, priorities, review } from './rules.js'
 import { examples, replayReports, score } from './demo.js';
 import { coordinates, renderMap } from './map.js';
 import { translated } from './i18n.js';
+import { remalDistricts, remalSource } from './remal.js';
 
 const get = id => document.getElementById(id);
 const labels = { language: 'Language', location: 'Location', people: 'People', injuries: 'Injuries',
@@ -74,7 +75,8 @@ function card(report, duplicates) {
   article.tabIndex = -1;
   const meta = element('div', undefined, 'meta');
   meta.append(element('span', t(report.priority), 'badge'), element('span', t(report.status), 'review-state'));
-  if (report.simulated) meta.append(element('small', t('Simulated report')));
+  if (report.simulated) meta.append(element('small', t(report.scenario === 'remal' ?
+    'Cyclone Remal simulation' : 'Simulated report')));
   article.append(meta, element('h3', report.data.location ?? t('Location unknown')),
     element('p', t(report.ranking), 'ranking'));
   if (report.issues.length) article.append(element('p', report.issues.map(t).join(' · '), 'review-warning'));
@@ -321,9 +323,14 @@ get('intake').addEventListener('submit', event => {
   });
 });
 
-get('replay').addEventListener('click', event => {
-  run(event.currentTarget, get('feedback'), async () => {
-    const batch = replayReports();
+function runReplay(button, scenario) {
+  run(button, get('feedback'), async () => {
+    const batch = replayReports(scenario);
+    if (scenario === 'remal') {
+      const heading = get('queue-title');
+      heading.tabIndex = -1;
+      heading.focus();
+    }
     let saved = true;
     for (const report of batch) {
       saved = save(report) && saved;
@@ -332,7 +339,32 @@ get('replay').addEventListener('click', event => {
     }
     summarize(batch, saved);
   });
-});
+}
+
+get('replay').addEventListener('click', event => runReplay(event.currentTarget, 'default'));
+get('remal-replay').addEventListener('click', event => runReplay(event.currentTarget, 'remal'));
+
+function renderRemalTable() {
+  const columns = ['District', 'Upazilas', 'Unions and pourashavas', 'People affected',
+    'Homes partially damaged', 'Homes fully damaged'];
+  const header = element('tr');
+  for (const label of columns) {
+    const cell = element('th', t(label));
+    cell.scope = 'col';
+    header.append(cell);
+  }
+  const number = new Intl.NumberFormat(locale.value);
+  get('remal-columns').replaceChildren(header);
+  get('remal-districts').replaceChildren(...remalDistricts.map(([name, ...values]) => {
+    const row = element('tr');
+    const district = element('th', name);
+    district.scope = 'row';
+    row.append(district, ...values.map(value => element('td', number.format(value))));
+    return row;
+  }));
+}
+
+get('remal-source').href = remalSource;
 
 function renderScore() {
   if (!trustResult) return;
@@ -385,6 +417,8 @@ locale.addEventListener('change', () => {
   for (const [node, label] of staticLabels) node.textContent = t(label);
   render();
   renderScore();
+  renderRemalTable();
 });
 
 render();
+renderRemalTable();

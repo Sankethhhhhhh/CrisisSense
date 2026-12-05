@@ -32,6 +32,17 @@ header { background: var(--navy); color: white; }
 .briefing .notice { max-width: 48ch; }
 .heading-actions, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .heading-actions { margin-top: 16px; }
+.history-link { align-self: center; padding: 8px 4px; font-size: 13px; }
+.historical-panel { margin-bottom: 32px; scroll-margin-top: 16px; }
+.historical-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; }
+.historical-heading p, .source-note { color: var(--muted); font-size: 13px; }
+.historical-table { overflow-x: auto; }
+.historical-table:focus-visible { outline-offset: -3px; }
+.historical-table table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
+.historical-table :is(th, td) { padding: 8px 16px; border-block-start: 1px solid var(--line); text-align: end; }
+.historical-table th:first-child { text-align: start; }
+.historical-table thead { background: var(--raised); }
+.source-note { padding: 12px 20px; border-block-start: 1px solid var(--line); }
 .severity-board { min-width: 0; padding: 16px 20px 20px; border-radius: 12px; background: var(--navy); color: #edf6fb; }
 .severity-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 .severity-heading h2 { font-size: 15px; }

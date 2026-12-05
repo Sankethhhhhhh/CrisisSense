@@ -4,6 +4,7 @@ import { triage, validate } from '../lib/triage.js';
 import { duplicateKey, groupReports, prioritize, review } from '../public/rules.js';
 import { examples, replayReports, score } from '../public/demo.js';
 import { coordinates } from '../public/map.js';
+import { remalDistricts } from '../public/remal.js';
 
 const source = 'North Ghat pe 4 log trapped.';
 const fields = { language: 'Mixed', location: 'North Ghat', people: '4',
@@ -45,6 +46,21 @@ test('offline replay groups the duplicate without blending live reports', () => 
   assert.ok(replay.every(report => report.simulated && report.data.confidence === null));
   const live = { ...incidents[0][0], id: 'live', simulated: false };
   assert.equal(groupReports([...replay, live]).length, 6);
+});
+
+test('historical replay keeps official district counts separate from simulated claims', () => {
+  const districts = new Map(remalDistricts.map(([name, , , people]) => [name, people]));
+  assert.equal(districts.size, 10);
+  assert.equal(districts.get('Bagerhat'), 500_000);
+  const batch = replayReports('remal');
+  assert.equal(batch.length, 6);
+  assert.equal(groupReports(batch).length, 5);
+  for (const report of batch) {
+    assert.equal(report.scenario, 'remal');
+    assert.equal(report.simulated, true);
+    if (report.data.location) assert.ok(districts.has(report.data.location));
+    assert.ok(report.data.people === null || Number(report.data.people) < 10);
+  }
 });
 
 test('map coordinates require an explicit location and valid bounds', () => {

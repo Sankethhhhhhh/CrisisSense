@@ -11,6 +11,10 @@ CrisisSense is a disaster-report triage desk for control-room operators. It turn
 3. For live extraction, copy `.env.example` to `.env`. Set a Gemini API key from a free-tier project and set a strong, separate `TRIAGE_ACCESS_TOKEN`. Restart the server, then enter that access code in the intake panel. The app accepts up to six reports per request and 2,000 characters per report.
 4. Run `npm test`.
 
+### Historical replay
+
+Open **Cyclone Remal data** to see 10 district rows transcribed from the [UNICEF Bangladesh situation report, 29 May 2024, page 2](https://www.unicef.org/media/157621/file/Bangladesh-Humanitarian-Situation-Report-No.3-%28Cyclone-Remal%29-29-May-2024.pdf#page=2). The table reproduces preliminary Government of Bangladesh SOS figures. **Replay Cyclone Remal** plays six simulated citizen messages using districts from that report. District aggregates remain in the source table and never populate a message's people count. The Trust panel continues to score the separate labelled fixtures.
+
 ## Operator workflow
 
 - Paste one report per line or use voice input in a browser that supports speech recognition. The browser may use its speech service. Review the transcript before submitting.
