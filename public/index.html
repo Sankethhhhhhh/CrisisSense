@@ -13,14 +13,23 @@
   </label></div></header>
   <main class="wrap">
     <div class="page-heading">
-      <div>
+      <div class="briefing">
         <h1>Incident queue</h1>
         <p class="notice"><span aria-hidden="true" class="notice-dot"></span><span data-i18n>Decision-support prototype. This is not a real emergency service. Use synthetic reports only.</span></p>
+        <div class="heading-actions">
+          <button class="primary" id="open-intake" type="button" data-i18n>Add reports</button>
+          <button id="replay" type="button" data-i18n>Simulate Night</button>
+        </div>
       </div>
-      <div class="heading-actions">
-        <button id="replay" type="button" data-i18n>Simulate Night</button>
-        <button class="primary" id="open-intake" type="button" data-i18n>Add reports</button>
-      </div>
+      <section class="severity-board" aria-labelledby="severity-title">
+        <div class="severity-heading">
+          <h2 id="severity-title" data-i18n>Queue by severity</h2>
+          <button id="verify-filter" type="button" aria-pressed="false">
+            <span data-i18n>Needs human verification</span><strong id="verify-count">0</strong>
+          </button>
+        </div>
+        <div id="severity-bars" class="severity-bars" role="list"></div>
+      </section>
     </div>
     <p id="feedback" class="feedback" role="status"></p>
     <div class="desk">
