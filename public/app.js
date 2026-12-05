@@ -9,10 +9,14 @@ const labels = { language: 'Language', location: 'Location', people: 'People', i
 const reports = new Map();
 const reportPrefix = 'crisissense.report.';
 const editor = get('editor');
+const intake = get('intake-dialog');
 const locale = get('locale');
 const t = label => translated(label, locale.value);
 let editing;
 let trustResult;
+let selectedId;
+let pinnedId;
+let priorityFilter = 'All reports';
 
 function syncReport(key, raw) {
   if (!raw) {
@@ -53,15 +57,27 @@ function element(tag, value, className) {
   return node;
 }
 
+function sourceQuote(report) {
+  const quote = element('blockquote');
+  const excerpt = report.data.reason;
+  const index = excerpt ? report.source.indexOf(excerpt) : -1;
+  if (index < 0) quote.textContent = report.source;
+  else quote.append(report.source.slice(0, index), element('mark', excerpt),
+    report.source.slice(index + excerpt.length));
+  return quote;
+}
+
 function card(report, duplicates) {
-  const article = element('article', undefined, report.priority.toLowerCase());
+  const article = element('article', undefined, 'evidence-card ' + report.priority.toLowerCase());
   article.id = 'report-' + report.id;
   article.tabIndex = -1;
   const meta = element('div', undefined, 'meta');
-  meta.append(element('span', t(report.priority), 'badge'), element('strong', t(report.status)));
+  meta.append(element('span', t(report.priority), 'badge'), element('span', t(report.status), 'review-state'));
   if (report.simulated) meta.append(element('small', t('Simulated report')));
-  article.append(meta, element('p', t(report.ranking)), element('blockquote', report.source));
-  if (report.issues.length) article.append(element('p', report.issues.map(t).join(' · ')));
+  article.append(meta, element('h3', report.data.location ?? t('Location unknown')),
+    element('p', t(report.ranking), 'ranking'));
+  if (report.issues.length) article.append(element('p', report.issues.map(t).join(' · '), 'review-warning'));
+  article.append(element('h4', t('Citizen message')), sourceQuote(report));
   const details = element('dl');
   for (const [field, label] of Object.entries(labels)) {
     const group = element('div');
@@ -72,8 +88,8 @@ function card(report, duplicates) {
   confidence.append(element('dt', t('Extraction confidence')), element('dd', report.data.confidence === null ?
     t('Unknown') : Math.round(report.data.confidence * 100) + '%'));
   details.append(confidence);
-  article.append(details);
-  if (report.suggestions.length) article.append(element('p', t('Suggested response') + ' · ' + report.suggestions.map(t).join(', ')));
+  article.append(element('h4', t('Extracted details')), details);
+  if (report.suggestions.length) article.append(element('p', t('Suggested response') + ' · ' + report.suggestions.map(t).join(', '), 'response'));
   if (report.history?.length) {
     const history = element('details');
     const events = element('ul');
@@ -93,7 +109,7 @@ function card(report, duplicates) {
     const actions = element('div', undefined, 'actions');
     for (const action of ['Confirm', 'Edit', 'Reject']) {
       if (action === 'Confirm' && report.status === 'Confirmed') continue;
-      const button = element('button', t(action));
+      const button = element('button', t(action), action === 'Confirm' ? 'primary' : action === 'Reject' ? 'danger' : '');
       button.addEventListener('click', () => action === 'Edit' ? openEditor(report) : apply(report, action));
       actions.append(button);
     }
@@ -102,23 +118,69 @@ function card(report, duplicates) {
   return article;
 }
 
+function selectReport(report) {
+  pinnedId = report.id;
+  render();
+  get('report-' + report.id)?.focus();
+}
+
+function queueRow([report, ...duplicates]) {
+  const button = element('button', undefined, 'queue-row ' + report.priority.toLowerCase());
+  button.type = 'button';
+  button.id = 'queue-' + report.id;
+  button.setAttribute('aria-pressed', String(selectedId === report.id));
+  const header = element('span', undefined, 'queue-row-header');
+  const meta = element('span', undefined, 'queue-meta');
+  header.append(element('span', report.data.location ?? t('Location unknown'), 'queue-location'),
+    element('span', t(report.priority), 'badge'));
+  meta.append(element('span', t(report.status), report.issues.length ? 'check-status' : ''));
+  if (duplicates.length) meta.append(element('span', t('Linked reports') + ' (' + duplicates.length + ')'));
+  button.append(header, element('span', report.source, 'queue-excerpt'), meta);
+  button.addEventListener('click', () => selectReport(report));
+  const row = element('li');
+  row.append(button);
+  return row;
+}
+
 function render() {
+  const focusedId = document.activeElement?.id;
   const all = [...reports.values()];
   const active = groupReports(all.filter(report => report.status !== 'Rejected'));
   const rejected = all.filter(report => report.status === 'Rejected');
-  get('counts').replaceChildren(...priorities.map(priority => element('div',
-    t(priority) + ' ' + active.filter(([report]) => report.priority === priority).length, 'count ' + priority.toLowerCase())));
+  const visible = active.filter(([report]) => priorityFilter === 'All reports' || report.priority === priorityFilter);
+  const selected = [...visible, ...rejected.map(report => [report])].find(([report]) => report.id === pinnedId) ?? visible[0];
+  selectedId = selected?.[0].id;
+  get('counts').replaceChildren(...['All reports', ...priorities].map((priority, index) => {
+    const total = index ? active.filter(([report]) => report.priority === priority).length : active.length;
+    const button = element('button', undefined, 'count ' + (index ? priority.toLowerCase() : 'all'));
+    button.id = 'filter-' + index;
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(priorityFilter === priority));
+    button.append(element('span', t(priority)), element('strong', String(total)));
+    button.addEventListener('click', () => { pinnedId = undefined; priorityFilter = priority; render(); });
+    return button;
+  }));
   const queue = get('queue');
-  queue.replaceChildren(...active.map(([report, ...duplicates]) => card(report, duplicates)));
-  if (!active.length) queue.append(element('p', t('No active reports. Add messages to begin triage.'), 'empty'));
+  const list = element('ul', undefined, 'queue-list');
+  list.append(...visible.map(queueRow));
+  queue.replaceChildren(list);
+  if (!visible.length) queue.append(element('p', t(active.length ? 'No reports at this priority' :
+    'No active reports. Add messages to begin triage.'), 'empty'));
   if (rejected.length) {
-    const archive = element('details');
+    const archive = element('details', undefined, 'archive');
+    const archivedList = element('ul', undefined, 'queue-list');
+    archivedList.append(...rejected.map(report => queueRow([report])));
+    archive.open = selected?.[0].status === 'Rejected' || Boolean(queue.dataset.archiveOpen);
+    archive.addEventListener('toggle', () => { queue.dataset.archiveOpen = archive.open ? 'yes' : ''; });
     archive.append(element('summary', t('Rejected reports') + ' (' + rejected.length + ')'),
-      ...rejected.map(report => card(report, [])));
+      archivedList);
     queue.append(archive);
   }
+  get('evidence').replaceChildren(selected ? card(selected[0], selected.slice(1)) :
+    element('p', t('Select a report to review its source and extracted details'), 'empty'));
   renderMap(get('map'), get('pins'), all);
   get('map-empty').hidden = !get('map').hidden;
+  if (/^(queue|filter|report)-/.test(focusedId ?? '')) get(focusedId)?.focus({ preventScroll: true });
 }
 
 function apply(report, action, edits) {
@@ -127,12 +189,16 @@ function apply(report, action, edits) {
   const next = review(current, action, edits);
   if (action === 'Edit') next.coordinates = coordinates(edits.latitude, edits.longitude, next.data.location);
   const persisted = save(next);
+  if (current.id === selectedId) pinnedId = next.id;
+  if (current.id === selectedId && next.status !== 'Rejected' && priorityFilter !== 'All reports') {
+    priorityFilter = next.priority;
+  }
   render();
   const updated = get('report-' + next.id);
   for (let parent = updated?.parentElement; parent; parent = parent.parentElement) {
     if (parent.tagName === 'DETAILS') parent.open = true;
   }
-  updated?.focus();
+  if (!editor.open) updated?.focus();
   get('feedback').textContent = t(!persisted ? 'Queue could not be saved in this browser.' :
     action === 'Edit' ? 'Report updated. Review and confirm the changes.' :
     action === 'Confirm' ? 'Report confirmed.' : 'Report rejected.');
@@ -167,8 +233,11 @@ get('edit-form').addEventListener('submit', event => {
   try { apply(editing, 'Edit', Object.fromEntries(new FormData(event.currentTarget))); }
   catch (error) { get('edit-error').textContent = error.message; return; }
   editor.close();
+  get('report-' + editing.id)?.focus();
 });
 get('cancel').addEventListener('click', () => editor.close());
+get('open-intake').addEventListener('click', () => intake.showModal());
+get('cancel-intake').addEventListener('click', () => intake.close());
 
 get('sample').addEventListener('click', () => {
   get('messages').value = examples.map(([message]) => message).join('\n');
@@ -212,12 +281,14 @@ get('intake').addEventListener('submit', event => {
   const textarea = get('messages');
   const input = textarea.value;
   const button = event.currentTarget.querySelector('[type=submit]');
-  run(button, get('feedback'), async () => {
+  run(button, get('intake-feedback'), async () => {
     const batch = await requestReports(lines(input));
     const saved = batch.map(save);
     render();
     summarize(batch, saved.every(Boolean));
     if (textarea.value === input) textarea.value = '';
+    get('intake-feedback').textContent = '';
+    intake.close();
   });
 });
 
@@ -256,7 +327,7 @@ get('score').addEventListener('click', event => {
 get('voice').addEventListener('click', () => {
   const Voice = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   const button = get('voice');
-  const feedback = get('feedback');
+  const feedback = get('intake-feedback');
   const unavailable = () => { feedback.textContent = t('Voice input unavailable. Type or paste a message.'); };
   if (!Voice) return unavailable();
   try {
@@ -278,7 +349,7 @@ get('voice').addEventListener('click', () => {
 });
 
 const staticLabels = [...document.querySelectorAll(
-  '[data-i18n], main h1, .notice, #intake-title, #intake-help, #intake label, #intake button, #editor h2, #editor button',
+  '[data-i18n], main h1, #intake label, #intake button, #editor h2, #editor button',
 )].map(node => [node, node.textContent.trim()]);
 locale.addEventListener('change', () => {
   document.documentElement.lang = locale.value;

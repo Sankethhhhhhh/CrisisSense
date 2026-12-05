@@ -8,40 +8,39 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header><div class="wrap top"><strong>CrisisSense</strong><label>Language / भाषा / ভাষা
+  <header><div class="wrap top"><strong class="wordmark">CrisisSense</strong><label>Language / भाषा / ভাষা
     <select id="locale"><option value="en">English</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option></select>
   </label></div></header>
   <main class="wrap">
-    <h1>Incident queue</h1>
-    <p class="notice">Decision-support prototype. This is not a real emergency service. Use synthetic reports only.</p>
+    <div class="page-heading">
+      <div>
+        <h1>Incident queue</h1>
+        <p class="notice"><span aria-hidden="true" class="notice-dot"></span><span data-i18n>Decision-support prototype. This is not a real emergency service. Use synthetic reports only.</span></p>
+      </div>
+      <div class="heading-actions">
+        <button id="replay" type="button" data-i18n>Simulate Night</button>
+        <button class="primary" id="open-intake" type="button" data-i18n>Add reports</button>
+      </div>
+    </div>
+    <p id="feedback" class="feedback" role="status"></p>
     <div class="desk">
-      <aside aria-labelledby="intake-title">
-        <h2 id="intake-title">Add reports</h2>
-        <form id="intake">
-          <label for="messages">Citizen messages</label>
-          <p id="intake-help">Enter one report per line, up to six at a time.</p>
-          <textarea id="messages" rows="8" required maxlength="12005" aria-describedby="intake-help"></textarea>
-          <label for="access">Operator access code</label>
-          <input id="access" type="password" autocomplete="off">
-          <button class="primary" type="submit">Triage reports</button>
-          <button class="sample" id="sample" type="button">Load sample messages</button>
-          <button class="sample" id="replay" type="button">Simulate Night</button>
-          <button class="sample" id="voice" type="button">Voice input</button>
-        </form>
-        <p id="feedback" role="status"></p>
-      </aside>
-      <section aria-label="Ranked reports">
+      <section class="panel queue-panel" aria-labelledby="queue-title">
+        <h2 id="queue-title" data-i18n>Ranked reports</h2>
         <div class="counts" id="counts" aria-label="Queue totals"></div>
         <div id="queue"></div>
       </section>
+      <aside class="panel evidence-panel" aria-labelledby="evidence-title">
+        <h2 id="evidence-title" data-i18n>Report evidence</h2>
+        <div id="evidence"></div>
+      </aside>
     </div>
     <section class="extras" aria-label="Demo tools">
-      <article>
+      <article class="panel">
         <h2 data-i18n>Trust</h2>
         <button id="score" type="button" data-i18n>Run labelled test</button>
         <p id="score-result" role="status"></p>
       </article>
-      <article>
+      <article class="panel">
         <h2 data-i18n>Verified locations</h2>
         <p id="map-empty" data-i18n>Confirm a report with coordinates to plot it here.</p>
         <canvas id="map" width="560" height="310" role="img" aria-label="Latitude and longitude plot" hidden></canvas>
@@ -49,9 +48,28 @@
       </article>
     </section>
   </main>
-  <dialog id="editor">
+  <dialog id="intake-dialog" aria-labelledby="intake-title">
+    <form id="intake">
+      <h2 id="intake-title" data-i18n>Add reports</h2>
+      <label for="messages">Citizen messages</label>
+      <p id="intake-help" data-i18n>Enter one report per line, up to six at a time.</p>
+      <textarea id="messages" rows="6" required maxlength="12005" aria-describedby="intake-help" autofocus></textarea>
+      <div class="actions intake-tools">
+        <button id="sample" type="button">Load sample messages</button>
+        <button id="voice" type="button">Voice input</button>
+      </div>
+      <label for="access">Operator access code</label>
+      <input id="access" type="password" autocomplete="off">
+      <p id="intake-feedback" class="feedback" role="status"></p>
+      <div class="actions">
+        <button class="primary" type="submit">Triage reports</button>
+        <button id="cancel-intake" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editor-title">
     <form id="edit-form">
-      <h2>Edit report</h2>
+      <h2 id="editor-title">Edit report</h2>
       <div id="edit-fields"></div>
       <label><span data-i18n>Latitude</span><input name="latitude" inputmode="decimal"></label>
       <label><span data-i18n>Longitude</span><input name="longitude" inputmode="decimal"></label>
