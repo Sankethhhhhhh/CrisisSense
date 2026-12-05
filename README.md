@@ -49,7 +49,7 @@ For Vercel, import the public repository using the included config. Set the same
 | Planner | Map incident needs to suggested teams and supplies, ordered by priority. |
 | Auditor | Check schema validity and evidence, flag unclear or suspicious reports and low-confidence extractions, and record the stage versions and any operator overrides. |
 
-The Gemini prompt lives in `prompts/extractor-v1.js`. The deterministic rules in `public/rules.js` are versioned together as `rules-v1`. The extraction prompt defines field meanings and null handling. The server passes the masked citizen message separately as untrusted input. Model confidence is a review signal.
+The Gemini prompt lives in `prompts/extractor-v1.js`. The deterministic rules in `public/rules.js` are versioned together as `rules-v2`. The extraction prompt defines field meanings and null handling. The server passes the masked citizen message separately as untrusted input. Model confidence is a review signal.
 
 The current deduper groups only matching normalized reports with location evidence. PII masking covers common phone, email, and explicitly labelled name patterns. Literal source checks catch invented text. Operators still need to verify that Gemini assigned each excerpt to the right field.
 

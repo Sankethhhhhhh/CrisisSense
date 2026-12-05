@@ -18,6 +18,9 @@ export function prioritize(data) {
   if (data.injuries || /\b(?:injured|rescue|stranded|atke)\b|घायल|बचाव/iu.test(evidence)) {
     return { priority: 'High', ranking: 'The report indicates injury or a time-sensitive response need.' };
   }
+  if (/\b(?:(?:water|floodwaters?)\s+(?:(?:is|are)\s+)?rising|rising\s+(?:water|floodwaters?)|paa?ni\s+(?:badh|barh|barche))\b|पानी\s+बढ़|পানি\s+বাড়/iu.test(evidence)) {
+    return { priority: 'Medium', ranking: 'The report describes rising water that needs prompt review.' };
+  }
   if (data.resources || /\b(?:urgent|blocked|shortage)\b|जरूरी/iu.test(evidence)) {
     return { priority: 'Medium', ranking: 'The report describes a supply or access need.' };
   }

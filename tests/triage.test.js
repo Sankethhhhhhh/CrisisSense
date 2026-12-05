@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { triage, validate } from '../lib/triage.js';
-import { duplicateKey, review } from '../public/rules.js';
+import { duplicateKey, prioritize, review } from '../public/rules.js';
 
 const source = 'North Ghat pe 4 log trapped.';
 const fields = { language: 'Mixed', location: 'North Ghat', people: '4',
   injuries: null, resources: null, urgency: 'trapped', reason: '4 log trapped', confidence: 0.9 };
+
+test('rising water gets prompt review even when location is missing', () => {
+  for (const reason of ['Water is rising', 'Paani badh raha hai', 'Pani barche']) {
+    assert.equal(prioritize({ reason, location: null }).priority, 'Medium');
+  }
+});
 
 test('validates literal evidence and keeps absent facts null', () => {
   assert.deepEqual(validate(fields, source), fields);
